@@ -41,12 +41,13 @@ function SearchPage({
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function searchFlights(event?: FormEvent<HTMLFormElement>) {
-    event?.preventDefault();
-
+  async function loadFlights(clearBooking = false) {
     try {
       setLoading(true);
-      setSelectedBooking(null);
+
+      if (clearBooking) {
+        setSelectedBooking(null);
+      }
 
       const response = await api.get<FlightSearchResponse>("/flights/search", {
         params: {
@@ -63,6 +64,11 @@ function SearchPage({
     } finally {
       setLoading(false);
     }
+  }
+
+  async function searchFlights(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await loadFlights(true);
   }
 
   async function bookFlight(flightId: number) {
@@ -87,7 +93,7 @@ function SearchPage({
 
       setSelectedBooking(detailResponse.data);
       onSuccess(`Reserva creada con ID ${response.data.id}`);
-      await searchFlights();
+      await loadFlights(false);
     } catch (error) {
       onError(getErrorMessage(error));
     } finally {
@@ -96,7 +102,7 @@ function SearchPage({
   }
 
   useEffect(() => {
-    searchFlights();
+    loadFlights(false);
   }, []);
 
   return (
@@ -104,41 +110,55 @@ function SearchPage({
       <h2 className="mb-4 text-xl font-bold">Buscar vuelos</h2>
 
       <form onSubmit={searchFlights} className="mb-6 grid gap-3 md:grid-cols-5">
-        <TextInput
-          placeholder="Número: LA101"
-          value={form.flightNumber}
-          onChange={(event) =>
-            setForm({ ...form, flightNumber: event.target.value })
-          }
-        />
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Número de vuelo</span>
+          <TextInput
+            placeholder="LA101"
+            value={form.flightNumber}
+            onChange={(event) =>
+              setForm({ ...form, flightNumber: event.target.value })
+            }
+          />
+        </label>
 
-        <TextInput
-          placeholder="Aerolínea: LATAM"
-          value={form.airlineName}
-          onChange={(event) =>
-            setForm({ ...form, airlineName: event.target.value })
-          }
-        />
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Aerolínea</span>
+          <TextInput
+            placeholder="LATAM"
+            value={form.airlineName}
+            onChange={(event) =>
+              setForm({ ...form, airlineName: event.target.value })
+            }
+          />
+        </label>
 
-        <TextInput
-          type="datetime-local"
-          value={form.departureFrom}
-          onChange={(event) =>
-            setForm({ ...form, departureFrom: event.target.value })
-          }
-        />
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Salida desde</span>
+          <TextInput
+            type="datetime-local"
+            value={form.departureFrom}
+            onChange={(event) =>
+              setForm({ ...form, departureFrom: event.target.value })
+            }
+          />
+        </label>
 
-        <TextInput
-          type="datetime-local"
-          value={form.departureTo}
-          onChange={(event) =>
-            setForm({ ...form, departureTo: event.target.value })
-          }
-        />
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Salida hasta</span>
+          <TextInput
+            type="datetime-local"
+            value={form.departureTo}
+            onChange={(event) =>
+              setForm({ ...form, departureTo: event.target.value })
+            }
+          />
+        </label>
 
-        <Button type="submit" disabled={loading}>
-          {loading ? "Buscando..." : "Buscar"}
-        </Button>
+        <div className="flex items-end">
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Buscando..." : "Buscar"}
+          </Button>
+        </div>
       </form>
 
       {flights.length === 0 ? (
@@ -172,13 +192,24 @@ function SearchPage({
                   </td>
                   <td className="p-3">{flight.availableSeats}</td>
                   <td className="p-3">
-                    <Button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => bookFlight(flight.id)}
-                    >
-                      Reservar
-                    </Button>
+                    {isAuthenticated ? (
+                      <Button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => bookFlight(flight.id)}
+                      >
+                        Reservar
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        disabled={loading}
+                        onClick={goToLogin}
+                        className="bg-slate-700 hover:bg-slate-800"
+                      >
+                        Login para reservar
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -199,6 +230,9 @@ function SearchPage({
           <p>
             Salida:{" "}
             {new Date(selectedBooking.estDepartureTime).toLocaleString()}
+          </p>
+          <p>
+            Llegada: {new Date(selectedBooking.estArrivalTime).toLocaleString()}
           </p>
         </div>
       )}
